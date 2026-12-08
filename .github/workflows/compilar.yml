@@ -56,6 +56,21 @@ jobs:
           python3 -c "import zipfile; zipfile.ZipFile('programa.zip').extractall('src_build')"
           ls -R src_build
 
+      - name: Diagnostico de herramientas (temporal)
+        continue-on-error: true
+        run: |
+          echo "=== ls PS3DEV/bin ==="
+          ls $PS3DEV/bin
+          echo "=== archivos raiz de PS3DEV ==="
+          ls $PS3DEV
+          echo "=== reglas de empaquetado en ppu_rules ==="
+          grep -n -i -E "sfo|pkg|self|SPRX" $PS3DEV/ppu_rules || true
+          echo "=== buscar sfo/pkg en PS3DEV ==="
+          find $PS3DEV -iname "*sfo*" -o -iname "*pkg*" 2>/dev/null | grep -v -E "gdb|pkgconfig|portlibs" | head -40
+          echo "=== codigo fuente PSL1GHT ==="
+          git clone --depth 1 https://github.com/ps3dev/PSL1GHT.git /tmp/psl1ght || true
+          find /tmp/psl1ght -iname "*sfo*" -o -iname "*pkg*" 2>/dev/null | head -40
+
       - name: Compilar PKG
         working-directory: src_build
         run: |
