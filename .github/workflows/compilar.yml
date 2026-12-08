@@ -1,0 +1,40 @@
+name: Compilar PKG PS3
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - programa.zip
+      - .github/workflows/compilar.yml
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: ps3dev/ps3dev:latest
+    env:
+      PS3DEV: /usr/local/ps3dev
+      PSL1GHT: /usr/local/ps3dev
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Buscar y descomprimir programa.zip
+        run: |
+          if [ ! -f programa.zip ]; then
+            echo "No esta programa.zip en la raiz del repositorio"
+            exit 1
+          fi
+          python3 -c "import zipfile; zipfile.ZipFile('programa.zip').extractall('src_build')"
+          ls -R src_build
+
+      - name: Compilar
+        working-directory: src_build
+        run: |
+          export PATH="$PS3DEV/bin:$PS3DEV/ppu/bin:$PATH"
+          make
+
+      - name: Subir PKG
+        uses: actions/upload-artifact@v4
+        with:
+          name: l4d2ps3-pkg
+          path: src_build/l4d2ps3.pkg
