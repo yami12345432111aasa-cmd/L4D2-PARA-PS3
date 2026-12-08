@@ -10,13 +10,42 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    container:
-      image: ps3dev/ps3dev:latest
+    timeout-minutes: 180
     env:
-      PS3DEV: /usr/local/ps3dev
-      PSL1GHT: /usr/local/ps3dev
+      PS3DEV: /home/runner/ps3dev
+      PSL1GHT: /home/runner/ps3dev
     steps:
       - uses: actions/checkout@v4
+
+      - name: Restaurar toolchain desde cache
+        id: cache
+        uses: actions/cache/restore@v4
+        with:
+          path: /home/runner/ps3dev
+          key: ps3dev-toolchain-v1
+
+      - name: Instalar dependencias
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y autoconf automake bison flex gcc libelf-dev make texinfo \
+            libncurses5-dev patch python-is-python3 subversion wget zlib1g-dev libtool \
+            libtool-bin python-dev-is-python3 bzip2 libgmp3-dev pkg-config g++ libssl-dev
+
+      - name: Compilar toolchain PS3 (solo la primera vez, tarda)
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          git clone --depth 1 https://github.com/ps3dev/ps3toolchain.git
+          cd ps3toolchain
+          export PATH="$PATH:$PS3DEV/bin:$PS3DEV/ppu/bin:$PS3DEV/spu/bin"
+          ./toolchain.sh
+
+      - name: Guardar toolchain en cache
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: /home/runner/ps3dev
+          key: ps3dev-toolchain-v1
 
       - name: Buscar y descomprimir programa.zip
         run: |
@@ -27,10 +56,10 @@ jobs:
           python3 -c "import zipfile; zipfile.ZipFile('programa.zip').extractall('src_build')"
           ls -R src_build
 
-      - name: Compilar
+      - name: Compilar PKG
         working-directory: src_build
         run: |
-          export PATH="$PS3DEV/bin:$PS3DEV/ppu/bin:$PATH"
+          export PATH="$PATH:$PS3DEV/bin:$PS3DEV/ppu/bin:$PS3DEV/spu/bin"
           make
 
       - name: Subir PKG
